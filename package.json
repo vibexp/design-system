@@ -50,6 +50,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "check:exports": "node scripts/check-exports.mjs",
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
