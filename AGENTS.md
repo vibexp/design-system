@@ -1,32 +1,42 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for working in this repository.
 
 ## What this repo is
 
-`@vibexp/design-system` — the single source of truth for design tokens **and brand React components** across all shaharia-lab services (product app, website, blog, docs). It is the shadcn/ui default theme on a neutral (grayscale) base in OKLCH; the brand is deliberately monochrome with no accent hue. Dark mode is a value-flip on the `.dark` class.
+`@vibexp/design-system` — the single source of truth for design tokens **and brand React components** across VibeXP surfaces (product app, website, blog, docs). It is the shadcn/ui default theme on a neutral (grayscale) base in OKLCH; the brand is deliberately monochrome with no accent hue. Dark mode is a value-flip on the `.dark` class.
 
 Two distribution surfaces:
 - **Tokens** — pure CSS/JSON, no build, framework-agnostic. Imported via the CSS barrel (`index.css`) or `tokens.json`. This is still the core.
-- **React components** (`./react`) — TypeScript brand primitives (`Logo*`, `Icon`) in `src/react/`, compiled by tsup to `dist/react/`. React is a **peer dependency**; consumers that only want tokens never pull it in. This layer was added in v0.6.0 — the package is no longer tokens-only.
+- **React components** (`./react`) — TypeScript brand primitives (`Logo*`, `Icon`) in `src/react/`, compiled by tsup to `dist/react/`. React is a **peer dependency**; consumers that only want tokens never pull it in.
 
 ## Commands
 
 The token layer needs no build. The React layer does. CI (`.github/workflows/ci.yml`) runs the full sequence — reproduce it locally before pushing:
 
 ```bash
-npm ci             # install dev + peer deps (needed for the React layer)
-npm run typecheck  # tsc --noEmit over src/
-npm test           # vitest run — component tests in src/react/*.test.tsx
-npm run build      # tsup → dist/react/ (also runs on publish via prepublishOnly)
-
-# token + packaging checks (unchanged):
-node -e "JSON.parse(require('fs').readFileSync('tokens.json','utf8'))"  # tokens.json valid JSON
-# every package.json "exports" path resolves — note ./react resolves to dist/, so build first
-npm pack --dry-run
+npm ci                 # install dev + peer deps (needed for the React layer)
+npm run typecheck      # tsc --noEmit over src/
+npm test               # vitest run — component tests in src/react/*.test.tsx
+npm run build          # tsup → dist/react/ (also runs on publish via prepublishOnly)
+npm run check:exports  # verify every package.json "exports" path resolves (build first)
+npm pack --dry-run     # verify published tarball contents
 ```
 
 `dist/` is gitignored and built in CI / on publish — never commit it. Preview the docs site by serving the repo root over HTTP (the pages fetch their JSX modules, so `file://` won't work) — e.g. `python3 -m http.server`, then open `/docs/index.html`. It loads React + Babel standalone from CDN and compiles the JSX in-browser, so there's no docs build step.
+
+## Git hooks
+
+Install pre-commit and pre-push hooks once after cloning:
+
+```bash
+pre-commit install --install-hooks
+```
+
+- **Commit stage (`pre-commit`)**: merge/case conflict checks, large-file guard, private-key detection, YAML/JSON syntax checks (including `tokens.json`), `actionlint`, `.env` file block, and direct-commit guard on `main`.
+- **Push stage (`pre-push`)**: `npm run typecheck && npm test && npm run build`, `npm run check:exports` (`scripts/check-exports.mjs`, shared with CI), and `npm pack --dry-run`.
+
+Keep `.pre-commit-config.yaml` in sync with `.github/workflows/ci.yml`.
 
 ## Architecture: the token chain
 
@@ -78,7 +88,7 @@ Brand React primitives live in `src/react/` as TypeScript (`.tsx`), compiled by 
 
 ## Release flow
 
-Tag-driven, publishing to GitHub Packages (org-internal; repo is private and the package inherits that visibility):
+Tag-driven, publishing to the public npm registry via npm Trusted Publishing (OIDC):
 
 1. Bump `version` in `package.json` (semver: patch = value tweak, minor = new token, major = rename/remove) **and** mirror it in `tokens.json`'s `version` field; add a dated `CHANGELOG.md` entry.
 2. Commit to `main` and wait for CI to go green.

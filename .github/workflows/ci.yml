@@ -33,30 +33,7 @@ jobs:
         run: node -e "JSON.parse(require('fs').readFileSync('tokens.json', 'utf8')); console.log('tokens.json is valid JSON')"
 
       - name: Check exports paths exist
-        run: |
-          node -e '
-            const fs = require("fs");
-            const pkg = require("./package.json");
-            const missing = [];
-            const check = (key, value) => {
-              if (typeof value === "object" && value !== null) {
-                for (const v of Object.values(value)) check(key, v);
-                return;
-              }
-              if (value.includes("*")) {
-                const dir = value.slice(2, value.indexOf("*"));
-                if (!fs.existsSync(dir)) missing.push(`${key} -> ${dir}`);
-              } else if (!fs.existsSync(value)) {
-                missing.push(`${key} -> ${value}`);
-              }
-            };
-            for (const [key, value] of Object.entries(pkg.exports)) check(key, value);
-            if (missing.length) {
-              console.error("Missing export targets:\n" + missing.join("\n"));
-              process.exit(1);
-            }
-            console.log("All export paths exist");
-          '
+        run: npm run check:exports
 
       - name: Pack dry run
         run: npm pack --dry-run
